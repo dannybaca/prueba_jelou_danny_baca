@@ -1,0 +1,34 @@
+service: b2b-orchestrator
+
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: us-east-1
+  stage: ${opt:stage, 'dev'}
+  environment:
+    SERVICE_TOKEN: ${env:SERVICE_TOKEN}
+    CUSTOMERS_API_URL: ${env:CUSTOMERS_API_URL}
+    ORDERS_API_URL: ${env:ORDERS_API_URL}
+  httpApi:
+    cors: true
+
+functions:
+  orchestrator:
+    handler: src/handler.handler
+    description: B2B order orchestrator - creates and confirms orders atomically
+    timeout: 30
+    memorySize: 256
+    events:
+      - httpApi:
+          path: /orchestrator/create-and-confirm-order
+          method: POST
+
+plugins:
+  - serverless-offline
+
+custom:
+  serverless-offline:
+    httpPort: 3003
+    noPrependStageInUrl: true

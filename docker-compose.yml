@@ -1,0 +1,102 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: b2b_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: b2b_orders
+      MYSQL_USER: b2b_user
+      MYSQL_PASSWORD: b2b_password
+    ports:
+      - '3306:3306'
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-u', 'root', '-prootpassword']
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 120s
+
+  customers-api:
+    build:
+      context: ./customers-api
+      dockerfile: Dockerfile
+    container_name: customers_api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PORT: 3001
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: b2b_user
+      DB_PASSWORD: b2b_password
+      DB_NAME: b2b_orders
+      JWT_SECRET: super_secret_jwt_key_change_in_production
+      ADMIN_SECRET: admin_secret_change_in_production
+      SERVICE_TOKEN: internal_service_token_change_in_production
+    ports:
+      - '3001:3001'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3001/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  orders-api:
+    build:
+      context: ./orders-api
+      dockerfile: Dockerfile
+    container_name: orders_api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      customers-api:
+        condition: service_healthy
+    environment:
+      PORT: 3002
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: b2b_user
+      DB_PASSWORD: b2b_password
+      DB_NAME: b2b_orders
+      JWT_SECRET: super_secret_jwt_key_change_in_production
+      ADMIN_SECRET: admin_secret_change_in_production
+      SERVICE_TOKEN: internal_service_token_change_in_production
+      CUSTOMERS_API_URL: http://customers-api:3001
+    ports:
+      - '3002:3002'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3002/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  lambda-orchestrator:
+    build:
+      context: ./lambda-orchestrator
+      dockerfile: Dockerfile
+    container_name: lambda_orchestrator
+    restart: unless-stopped
+    depends_on:
+      customers-api:
+        condition: service_healthy
+      orders-api:
+        condition: service_healthy
+    environment:
+      PORT: 3003
+      SERVICE_TOKEN: internal_service_token_change_in_production
+      CUSTOMERS_API_URL: http://customers-api:3001
+      ORDERS_API_URL: http://orders-api:3002
+      ORDERS_ADMIN_SECRET: admin_secret_change_in_production
+    ports:
+      - '3003:3003'
+
+volumes:
+  mysql_data:

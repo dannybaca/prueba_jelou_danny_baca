@@ -1,0 +1,26 @@
+{
+  "name": "lambda-orchestrator",
+  "version": "1.0.0",
+  "description": "B2B Order Orchestrator Lambda",
+  "main": "src/index.js",
+  "scripts": {
+    "build": "echo 'No build step required for JS'",
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "offline": "npx serverless offline --httpPort 3003",
+    "migrate": "echo 'Migrations are managed by customers-api or orders-api'",
+    "seed": "echo 'Seeds are managed by customers-api or orders-api'"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "serverless-http": "^3.2.0",
+    "node-fetch": "^2.7.0",
+    "zod": "^3.22.4",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2",
+    "serverless": "^3.38.0",
+    "serverless-offline": "^13.3.3"
+  }
+}
